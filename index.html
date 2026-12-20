@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Прямое электронное голосование — интерактивная модель</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 20px auto; padding: 0 16px; background: #f5f6f8; color: #111; }
+  h1 { font-size: 1.25rem; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .lang button, .idea-btn { font-size: 0.8rem; padding: 6px 10px; border-radius: 6px; border: 1px solid #cfd6df; background: #fff; color: #111; cursor: pointer; }
+  .lang button.active { background: #1f6feb; color: #fff; border-color: #1f6feb; }
+  .idea-btn { background: #eef4ff; border-color: #1f6feb; color: #1f6feb; font-weight: 600; }
+  .card { background: #fff; border-radius: 12px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .screen { display: none; }
+  .screen.active { display: block; animation: fade .35s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px);} to { opacity: 1; transform: none;} }
+  button { font-size: 0.95rem; padding: 10px 16px; border-radius: 8px; border: none; cursor: pointer; background: #1f6feb; color: #fff; }
+  button.ghost { background: #e8edf3; color: #111; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .filter-row { margin-top: 12px; }
+  .filter-row label { display: block; font-size: 0.8rem; color: #555; margin-bottom: 4px; }
+  select { padding: 8px; font-size: 0.95rem; border-radius: 8px; border: 1px solid #cfd6df; width: 100%; max-width: 360px; background: #fff; }
+  .map { position: relative; height: 220px; background: linear-gradient(135deg,#dfe9f3,#f4f7fb); border-radius: 12px; overflow: hidden; border: 1px solid #d5dbe3; }
+  .dot { position: absolute; font-size: 1.3rem; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0% { transform: scale(1); opacity: .9;} 50% { transform: scale(1.35); opacity: 1;} 100% { transform: scale(1); opacity: .9;} }
+  .sms { border: 1px solid #d5dbe3; border-radius: 10px; padding: 10px; margin-bottom: 8px; font-size: 0.85rem; background: #fafbfc; }
+  .sms.clickable { cursor: pointer; border-color: #1f6feb; background: #eef4ff; }
+  .sms.clickable:hover { background: #e0ebff; }
+  .sms b { color: #1f6feb; }
+  .progress { height: 12px; background: #ddd; border-radius: 6px; overflow: hidden; margin-top: 10px; }
+  .progress > div { height: 100%; width: 0%; background: #0a7d32; transition: width .3s; }
+  .result { font-size: 1.4rem; font-weight: 700; margin-top: 12px; }
+  .ok { color: #0a7d32; } .no { color: #b00020; }
+  .small { font-size: 0.8rem; color: #555; }
+  .steps { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; font-size: 0.72rem; }
+  .steps span { padding: 5px 9px; border-radius: 6px; background: #eef1f5; cursor: pointer; }
+  .steps span.on { background: #1f6feb; color: #fff; }
+  .cols { display: grid; grid-template-columns: 1fr 1.25fr; gap: 12px; }
+  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } }
+  .col-title { font-size: 0.8rem; color: #555; margin-bottom: 6px; }
+  .list-box { border: 1px solid #d5dbe3; border-radius: 8px; padding: 6px; max-height: 300px; overflow-y: auto; }
+  .item { padding: 6px 8px; border-radius: 6px; font-size: 0.85rem; cursor: pointer; }
+  .item:hover { background: #f0f4f8; }
+  .item.selected { background: #eef4ff; font-weight: 600; }
+  .item .role { display: block; font-size: 0.72rem; color: #555; font-weight: 400; }
+  .idea-block h3 { margin-top: 16px; font-size: 1rem; }
+  .idea-block p, .idea-block li { font-size: 0.88rem; line-height: 1.45; color: #222; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1 id="title"></h1>
+  <div class="controls">
+    <button class="idea-btn" onclick="go(1)" id="btnIdea"></button>
+    <div class="lang">
+      <button id="btnRu" class="active" onclick="setLang('ru')">RU</button>
+      <button id="btnEn" onclick="setLang('en')">EN</button>
+    </div>
+  </div>
+</div>
+
+<div class="steps" id="steps">
+  <span id="st1" onclick="go(1)"></span>
+  <span id="st2" onclick="go(2)"></span>
+  <span id="st3" onclick="go(3)"></span>
+  <span id="st4" onclick="go(4)"></span>
+  <span id="st5" onclick="go(5)"></span>
+  <span id="st6" onclick="go(6)"></span>
+  <span id="st7" onclick="go(7)"></span>
+</div>
+
+<!-- 1: Идея -->
+<div class="card screen active" id="scr1">
+  <h2 id="t1"></h2>
+  <div class="idea-block" id="ideaContent"></div>
+  <div class="row"><button onclick="go(2)" id="b1"></button></div>
+</div>
+
+<!-- 2: Вход -->
+<div class="card screen" id="scr2">
+  <h2 id="t2"></h2>
+  <p class="small" id="d2"></p>
+  <div class="row">
+    <button class="ghost" onclick="go(1)" id="bBack2"></button>
+    <button onclick="go(3)" id="bLogin"></button>
+  </div>
+</div>
+
+<!-- 3: База чиновников -->
+<div class="card screen" id="scr3">
+  <h2 id="t3"></h2>
+  <p class="small" id="d3"></p>
+
+  <div class="filter-row">
+    <label id="fLevelLabel"></label>
+    <select id="fLevel" onchange="onLevelChange()">
+      <option value="G" id="optG"></option>
+      <option value="R" id="optR"></option>
+      <option value="C" id="optC"></option>
+    </select>
+  </div>
+
+  <div class="filter-row">
+    <label id="fPlaceLabel"></label>
+    <select id="fPlace"></select>
+  </div>
+
+  <div class="cols" style="margin-top:12px;">
+    <div>
+      <div class="col-title" id="sphereTitle"></div>
+      <div class="list-box" id="spheres"></div>
+    </div>
+    <div>
+      <div class="col-title" id="nameTitle"></div>
+      <div class="list-box" id="names"></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="ghost" onclick="go(2)" id="bBack3"></button>
+    <button onclick="confirmOfficial()" id="bConfirm" disabled></button>
+  </div>
+</div>
+
+<!-- 4: Инициация -->
+<div class="card screen" id="scr4">
+  <h2 id="t4"></h2>
+  <p class="small" id="initText"></p>
+  <div class="map" id="map"></div>
+  <div class="row"><button onclick="go(5)" id="b4"></button></div>
+</div>
+
+<!-- 5: Оповещение -->
+<div class="card screen" id="scr5">
+  <h2 id="t5"></h2>
+  <div id="smsList"></div>
+  <div class="row"><button class="ghost" onclick="go(4)" id="bBack5"></button></div>
+</div>
+
+<!-- 6: Голосование -->
+<div class="card screen" id="scr6">
+  <h2 id="t6"></h2>
+  <p class="small" id="voteText"></p>
+  <label id="vLabel"> <b id="vVal">0</b></label>
+  <input type="range" id="vRange" min="0" max="100" value="0" style="width:100%">
+  <div class="progress"><div id="bar"></div></div>
+  <div class="small" id="pctText"></div>
+  <div class="row">
+    <button class="ghost" onclick="go(5)" id="bBack6"></button>
+    <button onclick="go(7)" id="bCalc"></button>
+  </div>
+</div>
+
+<!-- 7: Результат -->
+<div class="card screen" id="scr7">
+  <h2 id="t7"></h2>
+  <div class="result" id="final"></div>
+  <div class="small" id="finalFormula"></div>
+  <div class="row"><button class="ghost" onclick="reset()" id="bReset"></button></div>
+</div>
+
+<script>
+const i18n = {
+  ru: {
+    title: 'Прямое электронное голосование — интерактивная модель',
+    btnIdea: 'ℹ️ Идея',
+    steps: ['1. Идея','2. Вход','3. База чиновников','4. Инициация','5. Оповещение','6. Голосование','7. Результат'],
+    t1: '1. Идея народовластия',
+    b1: 'Понятно, перейти к модели →',
+    t2: '2. Единая аутентификация',
+    d2: 'Один гражданин = один подтверждённый номер. Вход через единую систему номеров.',
+    bLogin: '📱 Войти через единую систему',
+    t3: '3. Общедоступная база чиновников',
+    d3: 'Любой гражданин может выбрать любого B и инициировать процедуру. Система охватывает все уровни и сферы.',
+    fLevel: 'Уровень',
+    optG: 'Город', optR: 'Регион', optC: 'Страна',
+    fPlace: 'Территория',
+    sphereTitle: 'Иерархия / сфера',
+    nameTitle: 'Должность и ФИО',
+    bBack: '← Назад',
+    bConfirm: 'Подтвердить выбор',
+    t4: '4. Инициация запущена',
+    init: (role, name, level) => `Голосование о снятии <b>${role} ${name}</b> запущено.<br>Граждане юрисдикции (${level}) получат оповещения в виде СМС.`,
+    b4: '🔔 Показать оповещения',
+    t5: '5. Оповещение всем A_L',
+    smsReply: 'Пришлите ответное СМС на этот номер, если хотите проголосовать «за».',
+    smsInfo: (role, name, need, A, pct) => `Голосование о снятии: ${role} ${name}. Нужно ${need} голосов «за» (${pct}%) от ${A} дееспособных граждан.`,
+    smsMore: (level) => `... и так далее — уведомления уходят всем дееспособным гражданам юрисдикции ${level}.`,
+    t6: '6. Голосование (V_L)',
+    voteText: (level, pct, A, need) => `Уровень: ${level}. Нужно «за»: ≥ ${pct}% от ${A} = ${need}.`,
+    pctText: (pct, passed) => `Порог: ${pct}%. ${passed ? 'Порог пройден.' : 'Порог не пройден.'}`,
+    bCalc: '⚖️ Подсчитать',
+    t7: '7. Результат',
+    finalYes: 'R = 1 — ЧИНОВНИК ОТОЗВАН',
+    finalNo: 'R = 0 — ГОЛОСОВАНИЕ АННУЛИРОВАНО',
+    bReset: '↺ Сначала',
+    levels: { G: 'Город', R: 'Регион', C: 'Страна' },
+    spheres: ['Администрация','Полиция','ЖКХ','Здравоохранение','Образование','Транспорт','Соцзащита'],
+    cities: [
+      { ru: 'Москва', en: 'Moscow', size: 'big', A: 8000000 },
+      { ru: 'Санкт-Петербург', en: 'Saint Petersburg', size: 'big', A: 4000000 },
+      { ru: 'Новосибирск', en: 'Novosibirsk', size: 'big', A: 1200000 },
+      { ru: 'Екатеринбург', en: 'Yekaterinburg', size: 'big', A: 1100000 },
+      { ru: 'Казань', en: 'Kazan', size: 'big', A: 1000000 },
+      { ru: 'Нижний Новгород', en: 'Nizhny Novgorod', size: 'big', A: 1000000 },
+      { ru: 'Челябинск', en: 'Chelyabinsk', size: 'big', A: 900000 },
+      { ru: 'Самара', en: 'Samara', size: 'big', A: 900000 },
+      { ru: 'Омск', en: 'Omsk', size: 'big', A: 800000 },
+      { ru: 'Ростов-на-Дону', en: 'Rostov-on-Don', size: 'big', A: 800000 },
+      { ru: 'Томск', en: 'Tomsk', size: 'small', A: 450000 },
+      { ru: 'Псков', en: 'Pskov', size: 'small', A: 180000 },
+      { ru: 'Кострома', en: 'Kostroma', size: 'small', A: 220000 },
+      { ru: 'Сызрань', en: 'Syzran', size: 'small', A: 150000 },
+      { ru: 'Кинешма', en: 'Kineshma', size: 'small', A: 80000 }
+    ],
+    regions: [
+      { ru: 'Московская область', en: 'Moscow Oblast', A: 6000000 },
+      { ru: 'Ленинградская область', en: 'Leningrad Oblast', A: 1500000 },
+      { ru: 'Новосибирская область', en: 'Novosibirsk Oblast', A: 2000000 },
+      { ru: 'Свердловская область', en: 'Sverdlovsk Oblast', A: 3000000 },
+      { ru: 'Республика Татарстан', en: 'Republic of Tatarstan', A: 3000000 },
+      { ru: 'Нижегородская область', en: 'Nizhny Novgorod Oblast', A: 2000000 }
+    ],
+    countries: [{ ru: 'Российская Федерация', en: 'Russian Federation', A: 100000000 }],
+    roles: {
+      G: {
+        Администрация: [
+          ['Мэр города','Иванов И.И.','mayor'],
+          ['Вице-мэр','Петров П.П.',''],
+          ['Глава администрации','Сидоров С.С.','']
+        ],
+        Полиция: [
+          ['Начальник УВД','Кузнецов А.А.',''],
+          ['Участковый','Смирнов В.В.','']
+        ],
+        ЖКХ: [
+          ['Глава ЖКХ','Волков Д.Д.',''],
+          ['Директор водоканала','Морозов Е.Е.','']
+        ],
+        Здравоохранение: [
+          ['Главврач','Новиков Ж.Ж.',''],
+          ['Заведующий поликлиникой','Федоров З.З.','']
+        ],
+        Образование: [
+          ['Начальник управления образования','Соколов К.К.',''],
+          ['Директор школы','Попов Л.Л.','']
+        ],
+        Транспорт: [
+          ['Глава транспортного управления','Лебедев М.М.',''],
+          ['Начальник автопарка','Козлов Н.Н.','']
+        ],
+        Соцзащита: [
+          ['Руководитель соцзащиты','Степанов О.О.',''],
+          ['Специалист соцзащиты','Николаев П.П.','']
+        ]
+      },
+      R: {
+        Администрация: [
+          ['Губернатор','Иванов И.И.','governor'],
+          ['Вице-губернатор','Петров П.П.',''],
+          ['Глава областной администрации','Сидоров С.С.','']
+        ],
+        Полиция: [
+          ['Начальник ГУ МВД по региону','Кузнецов А.А.',''],
+          ['Начальник районного отдела','Смирнов В.В.','']
+        ],
+        ЖКХ: [
+          ['Министр ЖКХ региона','Волков Д.Д.',''],
+          ['Глава регионального водоканала','Морозов Е.Е.','']
+        ],
+        Здравоохранение: [
+          ['Министр здравоохранения региона','Новиков Ж.Ж.',''],
+          ['Главврач областной больницы','Федоров З.З.','']
+        ],
+        Образование: [
+          ['Министр образования региона','Соколов К.К.',''],
+          ['Ректор регионального вуза','Попов Л.Л.','']
+        ],
+        Транспорт: [
+          ['Министр транспорта региона','Лебедев М.М.',''],
+          ['Начальник регионального автодора','Козлов Н.Н.','']
+        ],
+        Соцзащита: [
+          ['Министр соцзащиты региона','Степанов О.О.',''],
+          ['Начальник управления соцзащиты','Николаев П.П.','']
+        ]
+      },
+      C: {
+        Администрация: [
+          ['Президент','Иванов И.И.','president'],
+          ['Премьер-министр','Петров П.П.','minister'],
+          ['Глава администрации президента','Сидоров С.С.','minister']
+        ],
+        Полиция: [
+          ['Министр внутренних дел','Кузнецов А.А.','minister'],
+          ['Начальник федеральной полиции','Смирнов В.В.','']
+        ],
+        ЖКХ: [
+          ['Министр ЖКХ','Волков Д.Д.','minister'],
+          ['Глава федерального водоканала','Морозов Е.Е.','']
+        ],
+        Здравоохранение: [
+          ['Министр здравоохранения','Новиков Ж.Ж.','minister'],
+          ['Главный санитарный врач','Федоров З.З.','']
+        ],
+        Образование: [
+          ['Министр образования','Соколов К.К.','minister'],
+          ['Ректор федерального университета','Попов Л.Л.','']
+        ],
+        Транспорт: [
+          ['Министр транспорта','Лебедев М.М.','minister'],
+          ['Глава РЖД','Козлов Н.Н.','']
+        ],
+        Соцзащита: [
+          ['Министр соцзащиты','Степанов О.О.','minister'],
+          ['Глава федерального фонда соцстрахования','Николаев П.П.','']
+        ]
+      }
+    },
+    thresholds: {
+      G: { mayor: 0.40, default: 0.30 },
+      R: { governor: 0.60, default: 0.50 },
+      C: { president: 0.70, minister: 0.40, default: 0.40 }
+    },
+    ideaHtml: `
+      <p><b>Идея народовластия в этой системе:</b> граждане напрямую управляют чиновниками любого уровня — от участкового до президента — без посредников, без разрешения сверху и без институционального фильтра.</p>
+      <h3>Что даёт система</h3>
+      <ul>
+        <li><b>Прямой отзыв.</b> Любой дееспособный гражданин может инициировать голосование о снятии любого чиновника. Государство — технический исполнитель, а не арбитр.</li>
+        <li><b>Автозапуск.</b> После инициации процедура стартует сама, уведомления уходят всем гражданам юрисдикции. Никто не может затянуть или заблокировать.</li>
+        <li><b>Порог от всех дееспособных.</b> Нужна доля «за» от всего населения юрисдикции, а не от пришедших. Малая явка не даёт захватить процедуру.</li>
+        <li><b>Градация порогов.</b> Для обычных должностей: город — 30%, регион — 50%, страна — 40%. Для первых лиц выше: мэр — 40%, губернатор — 60%, президент — 70%. Выше уровень власти и ответственнее должность — выше требуемый процент, поэтому снять локального служащего проще, чем главу государства.</li>
+        <li><b>Априорная законность.</b> Результат прямого волеизъявления не может быть отменён судом или вышестоящей инстанцией по политическим мотивам. Только технический аудит.</li>
+        <li><b>Ответственность общества.</b> Если сняли хорошего чиновника — это выбор самого общества. Жаловаться на «систему» бессмысленно: система — это народ.</li>
+        <li><b>Охват всех уровней.</b> База открыта: администрация, полиция, ЖКХ, здравоохранение, образование, транспорт, соцзащита — в городе, регионе и стране.</li>
+      </ul>
+      <h3>Главный принцип</h3>
+      <p>Власть не делегируется представителям на срок. Она остаётся у народа и реализуется через прямые электронные процедуры. Чиновник — исполнитель, а не хозяин.</p>
+    `
+  },
+  en: {
+    title: 'Direct electronic voting — interactive model',
+    btnIdea: 'ℹ️ Idea',
+    steps: ['1. Idea','2. Login','3. Officials DB','4. Initiation','5. Notification','6. Voting','7. Result'],
+    t1: '1. The idea of popular rule',
+    b1: 'Got it, go to the model →',
+    t2: '2. Unified authentication',
+    d2: 'One citizen = one verified number. Login via unified number system.',
+    bLogin: '📱 Login via unified system',
+    t3: '3. Public officials database',
+    d3: 'Any citizen can select any B and initiate the procedure. The system covers all levels and spheres.',
+    fLevel: 'Level',
+    optG: 'City', optR: 'Region', optC: 'Country',
+    fPlace: 'Territory',
+    sphereTitle: 'Hierarchy / sphere',
+    nameTitle: 'Position and name',
+    bBack: '← Back',
+    bConfirm: 'Confirm selection',
+    t4: '4. Initiation launched',
+    init: (role, name, level) => `Voting to remove <b>${role} ${name}</b> has started.<br>Citizens of the jurisdiction (${level}) will receive SMS notifications.`,
+    b4: '🔔 Show notifications',
+    t5: '5. Notification to all A_L',
+    smsReply: 'Reply to this number by SMS if you want to vote "yes".',
+    smsInfo: (role, name, need, A, pct) => `Removal vote: ${role} ${name}. Need ${need} "yes" votes (${pct}%) out of ${A} eligible citizens.`,
+    smsMore: (level) => `... and so on — notifications go to all eligible citizens of ${level}.`,
+    t6: '6. Voting (V_L)',
+    voteText: (level, pct, A, need) => `Level: ${level}. Need "yes": ≥ ${pct}% of ${A} = ${need}.`,
+    pctText: (pct, passed) => `Threshold: ${pct}%. ${passed ? 'Threshold passed.' : 'Threshold not passed.'}`,
+    bCalc: '⚖️ Calculate',
+    t7: '7. Result',
+    finalYes: 'R = 1 — OFFICIAL REMOVED',
+    finalNo: 'R = 0 — VOTE ANNULED',
+    bReset: '↺ Restart',
+    levels: { G: 'City', R: 'Region', C: 'Country' },
+    spheres: ['Administration','Police','Utilities','Healthcare','Education','Transport','Social care'],
+    cities: [
+      { ru: 'Москва', en: 'Moscow', size: 'big', A: 8000000 },
+      { ru: 'Санкт-Петербург', en: 'Saint Petersburg', size: 'big', A: 4000000 },
+      { ru: 'Новосибирск', en: 'Novosibirsk', size: 'big', A: 1200000 },
+      { ru: 'Екатеринбург', en: 'Yekaterinburg', size: 'big', A: 1100000 },
+      { ru: 'Казань', en: 'Kazan', size: 'big', A: 1000000 },
+      { ru: 'Нижний Новгород', en: 'Nizhny Novgorod', size: 'big', A: 1000000 },
+      { ru: 'Челябинск', en: 'Chelyabinsk', size: 'big', A: 900000 },
+      { ru: 'Самара', en: 'Samara', size: 'big', A: 900000 },
+      { ru: 'Омск', en: 'Omsk', size: 'big', A: 800000 },
+      { ru: 'Ростов-на-Дону', en: 'Rostov-on-Don', size: 'big', A: 800000 },
+      { ru: 'Томск', en: 'Tomsk', size: 'small', A: 450000 },
+      { ru: 'Псков', en: 'Pskov', size: 'small', A: 180000 },
+      { ru: 'Кострома', en: 'Kostroma', size: 'small', A: 220000 },
+      { ru: 'Сызрань', en: 'Syzran', size: 'small', A: 150000 },
+      { ru: 'Кинешма', en: 'Kineshma', size: 'small', A: 80000 }
+    ],
+    regions: [
+      { ru: 'Московская область', en: 'Moscow Oblast', A: 6000000 },
+      { ru: 'Ленинградская область', en: 'Leningrad Oblast', A: 1500000 },
+      { ru: 'Новосибирская область', en: 'Novosibirsk Oblast', A: 2000000 },
+      { ru: 'Свердловская область', en: 'Sverdlovsk Oblast', A: 3000000 },
+      { ru: 'Республика Татарстан', en: 'Republic of Tatarstan', A: 3000000 },
+      { ru: 'Нижегородская область', en: 'Nizhny Novgorod Oblast', A: 2000000 }
+    ],
+    countries: [{ ru: 'Российская Федерация', en: 'Russian Federation', A: 100000000 }],
+    roles: {
+      G: {
+        Administration: [
+          ['Mayor','Ivanov I.I.','mayor'],
+          ['Deputy Mayor','Petrov P.P.',''],
+          ['Head of Administration','Sidorov S.S.','']
+        ],
+        Police: [
+          ['Chief of Police','Kuznetsov A.A.',''],
+          ['District Officer','Smirnov V.V.','']
+        ],
+        Utilities: [
+          ['Head of Utilities','Volkov D.D.',''],
+          ['Water Utility Director','Morozov E.E.','']
+        ],
+        Healthcare: [
+          ['Chief Physician','Novikov J.J.',''],
+          ['Clinic Head','Fedorov Z.Z.','']
+        ],
+        Education: [
+          ['Head of Education Dept','Sokolov K.K.',''],
+          ['School Principal','Popov L.L.','']
+        ],
+        Transport: [
+          ['Head of Transport Dept','Lebedev M.M.',''],
+          ['Fleet Manager','Kozlov N.N.','']
+        ],
+        'Social care': [
+          ['Head of Social Care','Stepanov O.O.',''],
+          ['Social Care Specialist','Nikolaev P.P.','']
+        ]
+      },
+      R: {
+        Administration: [
+          ['Governor','Ivanov I.I.','governor'],
+          ['Deputy Governor','Petrov P.P.',''],
+          ['Head of Regional Administration','Sidorov S.S.','']
+        ],
+        Police: [
+          ['Regional Police Chief','Kuznetsov A.A.',''],
+          ['District Police Chief','Smirnov V.V.','']
+        ],
+        Utilities: [
+          ['Regional Utilities Minister','Volkov D.D.',''],
+          ['Regional Water Utility Head','Morozov E.E.','']
+        ],
+        Healthcare: [
+          ['Regional Health Minister','Novikov J.J.',''],
+          ['Regional Hospital Chief','Fedorov Z.Z.','']
+        ],
+        Education: [
+          ['Regional Education Minister','Sokolov K.K.',''],
+          ['Regional University Rector','Popov L.L.','']
+        ],
+        Transport: [
+          ['Regional Transport Minister','Lebedev M.M.',''],
+          ['Regional Road Chief','Kozlov N.N.','']
+        ],
+        'Social care': [
+          ['Regional Social Care Minister','Stepanov O.O.',''],
+          ['Regional Social Care Head','Nikolaev P.P.','']
+        ]
+      },
+      C: {
+        Administration: [
+          ['President','Ivanov I.I.','president'],
+          ['Prime Minister','Petrov P.P.','minister'],
+          ['Head of Presidential Administration','Sidorov S.S.','minister']
+        ],
+        Police: [
+          ['Interior Minister','Kuznetsov A.A.','minister'],
+          ['Federal Police Chief','Smirnov V.V.','']
+        ],
+        Utilities: [
+          ['Utilities Minister','Volkov D.D.','minister'],
+          ['Federal Water Utility Head','Morozov E.E.','']
+        ],
+        Healthcare: [
+          ['Health Minister','Novikov J.J.','minister'],
+          ['Chief Sanitary Doctor','Fedorov Z.Z.','']
+        ],
+        Education: [
+          ['Education Minister','Sokolov K.K.','minister'],
+          ['Federal University Rector','Popov L.L.','']
+        ],
+        Transport: [
+          ['Transport Minister','Lebedev M.M.','minister'],
+          ['Head of Federal Railways','Kozlov N.N.','']
+        ],
+        'Social care': [
+          ['Social Care Minister','Stepanov O.O.','minister'],
+          ['Federal Social Fund Head','Nikolaev P.P.','']
+        ]
+      }
+    },
+    thresholds: {
+      G: { mayor: 0.40, default: 0.30 },
+      R: { governor: 0.60, default: 0.50 },
+      C: { president: 0.70, minister: 0.40, default: 0.40 }
+    },
+    ideaHtml: `
+      <p><b>The idea of popular rule in this system:</b> citizens directly control officials of any level — from a district officer to the president — without intermediaries, without permission from above, and without an institutional filter.</p>
+      <h3>What the system gives</h3>
+      <ul>
+        <li><b>Direct recall.</b> Any eligible citizen can initiate a vote to remove any official. The state is a technical executor, not an arbiter.</li>
+        <li><b>Auto-start.</b> Once initiated, the procedure starts by itself; notifications go to all citizens of the jurisdiction. No one can delay or block it.</li>
+        <li><b>Threshold from all eligible citizens.</b> The required share of "yes" votes is calculated from the entire eligible population of the jurisdiction, not from those who showed up. Low turnout cannot hijack the procedure.</li>
+        <li><b>Graded thresholds.</b> For regular positions: city — 30%, region — 50%, country — 40%. For top officials higher: mayor — 40%, governor — 60%, president — 70%. The higher the level of authority and responsibility, the higher the required percentage, so removing a local official is easier than removing a head of state.</li>
+        <li><b>A priori legality.</b> The result of direct expression of will cannot be cancelled by a court or a higher authority for political reasons. Only technical audit.</li>
+        <li><b>Society's responsibility.</b> If a good official was removed, it is the society's own choice. Complaining about "the system" is pointless: the system is the people.</li>
+        <li><b>All levels covered.</b> The database is open: administration, police, utilities, healthcare, education, transport, social care — in city, region, and country.</li>
+      </ul>
+      <h3>Core principle</h3>
+      <p>Power is not delegated to representatives for a term. It remains with the people and is exercised through direct electronic procedures. An official is an executor, not a master.</p>
+    `
+  }
+};
+
+let lang = 'ru';
+let selected = null;
+let picked = { sphere: null, role: null, name: null, thresholdKey: null };
+let currentScreen = 1;
+
+function t() { return i18n[lang]; }
+function cityLabel(c) { return lang === 'ru' ? c.ru : c.en; }
+
+function setLang(l) {
+  lang = l;
+  document.getElementById('btnRu').classList.toggle('active', l === 'ru');
+  document.getElementById('btnEn').classList.toggle('active', l === 'en');
+  renderStatic();
+  go(currentScreen);
+}
+
+function renderStatic() {
+  document.getElementById('title').textContent = t().title;
+  document.getElementById('btnIdea').textContent = t().btnIdea;
+  t().steps.forEach((s, i) => document.getElementById('st' + (i + 1)).textContent = s);
+  document.getElementById('t1').textContent = t().t1;
+  document.getElementById('b1').textContent = t().b1;
+  document.getElementById('ideaContent').innerHTML = t().ideaHtml;
+  document.getElementById('t2').textContent = t().t2;
+  document.getElementById('d2').textContent = t().d2;
+  document.getElementById('bLogin').textContent = t().bLogin;
+  document.getElementById('t3').textContent = t().t3;
+  document.getElementById('d3').textContent = t().d3;
+  document.getElementById('fLevelLabel').textContent = t().fLevel;
+  document.getElementById('optG').textContent = t().optG;
+  document.getElementById('optR').textContent = t().optR;
+  document.getElementById('optC').textContent = t().optC;
+  document.getElementById('fPlaceLabel').textContent = t().fPlace;
+  document.getElementById('sphereTitle').textContent = t().sphereTitle;
+  document.getElementById('nameTitle').textContent = t().nameTitle;
+  document.getElementById('bBack2').textContent = t().bBack;
+  document.getElementById('bBack3').textContent = t().bBack;
+  document.getElementById('bConfirm').textContent = t().bConfirm;
+  document.getElementById('b4').textContent = t().b4;
+  document.getElementById('bBack5').textContent = t().bBack;
+  document.getElementById('bBack6').textContent = t().bBack;
+  document.getElementById('bCalc').textContent = t().bCalc;
+  document.getElementById('bReset').textContent = t().bReset;
+}
+
+function go(n) {
+  currentScreen = n;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('scr' + n).classList.add('active');
+  for (let i = 1; i <= 7; i++) document.getElementById('st' + i).classList.toggle('on', i <= n);
+  if (n === 1) document.getElementById('ideaContent').innerHTML = t().ideaHtml;
+  if (n === 3) onLevelChange();
+  if (n === 4) renderMap();
+  if (n === 5) renderSms();
+  if (n === 6) renderVote();
+  if (n === 7) renderResult();
+}
+
+function getPlaces(level) {
+  if (level === 'G') return t().cities;
+  if (level === 'R') return t().regions;
+  return t().countries;
+}
+
+function onLevelChange() {
+  const lvl = document.getElementById('fLevel').value;
+  const fPlace = document.getElementById('fPlace');
+  fPlace.innerHTML = '';
+  getPlaces(lvl).forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.ru;
+    o.textContent = `${cityLabel(p)} (A=${p.A.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')})`;
+    fPlace.appendChild(o);
+  });
+  picked = { sphere: null, role: null, name: null, thresholdKey: null };
+  renderOfficials();
+}
+
+function currentPlaceA() {
+  const lvl = document.getElementById('fLevel').value;
+  const val = document.getElementById('fPlace').value;
+  const p = getPlaces(lvl).find(x => x.ru === val);
+  return p ? p.A : 100000;
+}
+
+function renderOfficials() {
+  const lvl = document.getElementById('fLevel').value;
+  const spheresBox = document.getElementById('spheres');
+  const namesBox = document.getElementById('names');
+  const rolesMap = t().roles[lvl];
+
+  spheresBox.innerHTML = t().spheres.map(s => `
+    <div class="item ${picked.sphere === s ? 'selected' : ''}" onclick="pickSphere('${s}')">${s}</div>
+  `).join('');
+
+  if (picked.sphere && rolesMap[picked.sphere]) {
+    namesBox.innerHTML = rolesMap[picked.sphere].map(([role, name, key]) => `
+      <div class="item ${picked.name === name && picked.role === role ? 'selected' : ''}"
+           onclick="pickPerson('${role.replace(/'/g,"\\'")}','${name}','${key || ''}')">
+        ${name}
+        <span class="role">${role}</span>
+      </div>
+    `).join('');
+  } else {
+    namesBox.innerHTML = `<div class="small" style="padding:6px;">${lang === 'ru' ? 'Выберите сферу слева' : 'Select a sphere on the left'}</div>`;
+  }
+  document.getElementById('bConfirm').disabled = !(picked.sphere && picked.role && picked.name);
+}
+
+function pickSphere(s) {
+  picked.sphere = s;
+  picked.role = null;
+  picked.name = null;
+  picked.thresholdKey = null;
+  renderOfficials();
+}
+
+function pickPerson(role, name, key) {
+  picked.role = role;
+  picked.name = name;
+  picked.thresholdKey = key || null;
+  renderOfficials();
+}
+
+function getThreshold(level, key) {
+  const th = t().thresholds[level];
+  if (key && th[key]) return th[key];
+  return th.default;
+}
+
+function confirmOfficial() {
+  const lvl = document.getElementById('fLevel').value;
+  const placeVal = document.getElementById('fPlace').value;
+  const place = getPlaces(lvl).find(p => p.ru === placeVal);
+  const A = place ? place.A : 100000;
+  const th = getThreshold(lvl, picked.thresholdKey);
+  selected = {
+    role: picked.role,
+    name: picked.name,
+    level: lvl,
+    place: cityLabel(place),
+    A,
+    threshold: th
+  };
+  go(4);
+}
+
+function renderMap() {
+  const lvlName = t().levels[selected.level];
+  document.getElementById('initText').innerHTML =
+    t().init(selected.role, selected.name, `${lvlName} — ${selected.place}`);
+  const map = document.getElementById('map');
+  map.innerHTML = '';
+  for (let i = 0; i < 34; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'dot';
+    dot.textContent = '🔔';
+    dot.style.left = (5 + Math.random() * 88) + '%';
+    dot.style.top = (8 + Math.random() * 78) + '%';
+    dot.style.animationDelay = (Math.random() * 1.2) + 's';
+    map.appendChild(dot);
+  }
+}
+
+function renderSms() {
+  const list = document.getElementById('smsList');
+  const loc = lang === 'ru' ? 'ru-RU' : 'en-US';
+  const pct = Math.round(selected.threshold * 100);
+  const need = Math.ceil(selected.threshold * selected.A).toLocaleString(loc);
+  const A = selected.A.toLocaleString(loc);
+  list.innerHTML = `
+    <div class="sms clickable" onclick="go(6)">
+      <b>📱 +7 9** *** **</b><br>
+      ${t().smsReply}
+      <div class="small" style="margin-top:6px;">${lang === 'ru' ? 'Нажмите, чтобы перейти к голосованию' : 'Click to proceed to voting'}</div>
+    </div>
+    <div class="sms">
+      <b>📱 ПЭД / PED</b><br>
+      ${t().smsInfo(selected.role, selected.name, need, A, pct)}
+    </div>
+    <div class="small">${t().smsMore(t().levels[selected.level])}</div>
+  `;
+}
+
+function renderVote() {
+  const loc = lang === 'ru' ? 'ru-RU' : 'en-US';
+  const pct = Math.round(selected.threshold * 100);
+  const need = Math.ceil(selected.threshold * selected.A).toLocaleString(loc);
+  const A = selected.A.toLocaleString(loc);
+  document.getElementById('voteText').textContent =
+    t().voteText(t().levels[selected.level], pct, A, need);
+  const vRange = document.getElementById('vRange');
+  vRange.value = 0;
+  updateVote();
+  vRange.oninput = updateVote;
+}
+
+function updateVote() {
+  const loc = lang === 'ru' ? 'ru-RU' : 'en-US';
+  const pct = +document.getElementById('vRange').value;
+  const V = Math.round(selected.A * pct / 100);
+  const need = Math.ceil(selected.threshold * selected.A);
+  document.getElementById('vVal').textContent = V.toLocaleString(loc) + ` (${pct}%)`;
+  document.getElementById('bar').style.width = pct + '%';
+  document.getElementById('bar').style.background = V >= need ? '#0a7d32' : '#b00020';
+  document.getElementById('pctText').textContent =
+    t().pctText(Math.round(selected.threshold * 100), V >= need);
+}
+
+function renderResult() {
+  const loc = lang === 'ru' ? 'ru-RU' : 'en-US';
+  const pct = +document.getElementById('vRange').value;
+  const V = Math.round(selected.A * pct / 100);
+  const need = Math.ceil(selected.threshold * selected.A);
+  const R = V >= need ? 1 : 0;
+  const final = document.getElementById('final');
+  final.textContent = R ? t().finalYes : t().finalNo;
+  final.className = 'result ' + (R ? 'ok' : 'no');
+  document.getElementById('finalFormula').textContent =
+    `V_L = ${V.toLocaleString(loc)} ≥ α·A_L = ${need.toLocaleString(loc)} → R = ${R}`;
+}
+
+function reset() {
+  selected = null;
+  picked = { sphere: null, role: null, name: null, thresholdKey: null };
+  go(1);
+}
+
+renderStatic();
+onLevelChange();
+go(1);
+</script>
+</body>
+</html>
